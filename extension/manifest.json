@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Unfollowers Panel",
+  "version": "1.0.0",
+  "description": "Añade un botón en instagram.com que abre un panel para ver quién no te sigue de vuelta.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["panel.js", "boton.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

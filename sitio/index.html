@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Marcador que abre dentro de instagram.com un panel para ver y dejar de seguir a quien no te sigue de vuelta.">
+<title>Marcador Unfollowers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: una columna estrecha tipo guía; el chip del marcador es el único elemento llamativo */
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --fg: #15181e;
+    --muted: #5b6270;
+    --line: #dde1e7;
+    --accent: #2f6fde;
+    --accent-fg: #ffffff;
+    --chip-bg: #e9eef8;
+    --warn: #b4531a;
+    --warn-bg: #fdf1e8;
+    --danger: #d9483b;
+    --panel: #16181d;
+    --panel-fg: #eef0f3;
+    --panel-muted: #a4abb8;
+    --panel-line: #2c3038;
+    --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101216; --surface: #171a20; --fg: #eceef2; --muted: #9aa2b1; --line: #282d36;
+      --accent: #6b9cf5; --accent-fg: #0c1424; --chip-bg: #1d2533; --warn: #f0a46b; --warn-bg: #2a1d14;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101216; --surface: #171a20; --fg: #eceef2; --muted: #9aa2b1; --line: #282d36;
+    --accent: #6b9cf5; --accent-fg: #0c1424; --chip-bg: #1d2533; --warn: #f0a46b; --warn-bg: #2a1d14;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font: 15px/1.6 var(--f-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 48px 64px;
+  }
+  main { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+  h1, h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+  h1 { font-size: clamp(2rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.02em; }
+  h2 { font-size: 1.35rem; font-weight: 600; }
+  p { margin: 0; }
+  .lede { color: var(--muted); font-size: 1.06rem; max-width: 60ch; }
+  .intro { display: flex; flex-direction: column; gap: 14px; }
+  .eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+  /* Zona de arrastre */
+  .drag-zone {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+  }
+  .fake-bar {
+    width: 100%; max-width: 460px; display: flex; align-items: center; gap: 8px;
+    border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; color: var(--muted); font-size: .8rem;
+  }
+  .fake-bar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bookmarklet {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 999px;
+    background: var(--accent); color: var(--accent-fg);
+    font: 600 1.05rem var(--f-body); text-decoration: none;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+    cursor: grab; user-select: none;
+  }
+  .bookmarklet:active { cursor: grabbing; }
+  .bookmarklet[aria-disabled="true"] { opacity: .5; cursor: progress; }
+  .bookmarklet svg { width: 18px; height: 18px; fill: currentColor; }
+  .hint { font-size: .86rem; color: var(--muted); min-height: 1.4em; }
+  .hint.alert { color: var(--warn); font-weight: 500; }
+  kbd {
+    font: 500 .8em var(--f-mono); background: var(--chip-bg); border: 1px solid var(--line);
+    border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px;
+  }
+
+  /* Pasos */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; counter-reset: paso; }
+  .steps li {
+    counter-increment: paso; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  }
+  .steps li::before {
+    content: counter(paso); font: 800 1.4rem var(--f-display); color: var(--accent);
+  }
+  .steps strong { font-weight: 600; }
+  .steps span { color: var(--muted); font-size: .9rem; }
+
+  /* Vista previa del panel */
+  .preview-wrap { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
+  .preview-wrap > div:first-child { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .preview-wrap ul { margin: 0; padding-left: 1.1em; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .mock {
+    background: var(--panel); color: var(--panel-fg); border: 1px solid var(--panel-line); border-radius: 10px;
+    font: 12.5px/1.4 system-ui, sans-serif; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.25);
+  }
+  .mock header { display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--panel-line); font-weight: 600; }
+  .mock .bar { height: 3px; background: var(--panel-line); } .mock .bar i { display: block; height: 100%; width: 100%; background: #4f9cf7; }
+  .mock .st { padding: 7px 12px; color: var(--panel-muted); font-variant-numeric: tabular-nums; }
+  .mock .row { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid #20242b; }
+  .mock .row b { display: block; font-weight: 600; }
+  .mock .row small { color: var(--panel-muted); }
+  .mock .row .g { flex: 1; min-width: 0; }
+  .mock .row.wl { opacity: .5; }
+  .mock .box { width: 13px; height: 13px; border: 1.5px solid var(--panel-muted); border-radius: 3px; flex: none; }
+  .mock .box.on { background: #4f9cf7; border-color: #4f9cf7; }
+  .mock .star { color: #5d6471; } .mock .star.on { color: #f2c14e; }
+  .mock footer { display: flex; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--panel-line); }
+  .mock footer span { border: 1px solid var(--panel-line); background: #22262e; border-radius: 6px; padding: 4px 8px; }
+  .mock footer .d { margin-left: auto; background: var(--danger); border-color: var(--danger); color: #fff; }
+  .tag { font-size: .72rem; color: var(--muted); text-align: right; margin-top: 6px; }
+
+  /* Alternativas */
+  details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; padding: 14px 16px; font-weight: 600; }
+  summary:focus-visible, .btn:focus-visible, .bookmarklet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .det-body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; color: var(--muted); }
+  .det-body ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+  .btn {
+    align-self: flex-start; font: 600 .9rem var(--f-body); cursor: pointer;
+    border: 1px solid var(--line); background: var(--chip-bg); color: var(--fg); border-radius: 8px; padding: 8px 14px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 90px; resize: vertical; font: 12px/1.5 var(--f-mono);
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+  }
+  textarea[hidden] { display: none; }
+
+  .warn { background: var(--warn-bg); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .warn h2 { font-size: 1.05rem; color: var(--warn); }
+  .warn ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 4px; }
+
+  section { display: flex; flex-direction: column; gap: 16px; }
+
+  @media (max-width: 680px) {
+    .steps { grid-template-columns: 1fr; }
+    .preview-wrap { grid-template-columns: 1fr; }
+    .mock { max-width: 320px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bookmarklet { transition: transform .15s ease; }
+    .bookmarklet:hover { transform: translateY(-2px); }
+  }
+</style>
+
+</head>
+<body>
+<main>
+  <div class="intro">
+    <span class="eyebrow">Herramienta de navegador</span>
+    <h1>Quién no te sigue de vuelta, en un clic</h1>
+    <p class="lede">Arrastra este botón a tu barra de marcadores. Cuando estés en instagram.com, púlsalo y se abrirá un panel con las cuentas que sigues y que no te siguen. Sin consola, sin instalar nada y sin dar tu contraseña a nadie.</p>
+  </div>
+
+  <div class="drag-zone">
+    <a id="bm" class="bookmarklet" href="#" aria-disabled="true" draggable="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12a1 1 0 0 1 1 1v19l-7-4-7 4V3a1 1 0 0 1 1-1z"/></svg>
+      Unfollowers
+    </a>
+    <div class="fake-bar" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h12a1 1 0 0 1 1 1v19l-7-4-7 4V3a1 1 0 0 1 1-1z"/></svg>
+      <span>Suéltalo aquí arriba, en la barra de marcadores de tu navegador</span>
+    </div>
+    <p id="hint" class="hint">¿No ves la barra? Pulsa <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> (en Mac, <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>).</p>
+  </div>
+
+  <section>
+    <h2>Cómo usarlo</h2>
+    <ol class="steps">
+      <li><strong>Arrastra el botón</strong><span>Llévalo a la barra de marcadores. Solo se hace una vez.</span></li>
+      <li><strong>Abre instagram.com</strong><span>En el ordenador, con tu sesión iniciada.</span></li>
+      <li><strong>Pulsa el marcador</strong><span>El panel aparece arriba a la derecha y empieza a escanear.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Lo que verás</h2>
+    <div class="preview-wrap">
+      <div>
+        <p>Primero lee tus seguidores y luego a quién sigues, con pausas para que Instagram no lo bloquee. Después:</p>
+        <ul>
+          <li>Marca las cuentas que quieras dejar de seguir, o pulsa «Seleccionar todos».</li>
+          <li>Pulsa ★ para proteger una cuenta. Se recuerda para la próxima vez.</li>
+          <li>«Dejar de seguir» va de una en una, con 4 s entre cada cuenta y 5 min cada 5 cuentas. Puedes detenerlo cuando quieras.</li>
+          <li>Si Instagram bloquea la acción, el panel se detiene solo.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="mock" aria-label="Ejemplo del panel">
+          <header><span>Unfollowers</span><span>✕</span></header>
+          <div class="bar"><i></i></div>
+          <div class="st">412 seguidores · 468 seguidos · 61 no te siguen</div>
+          <div class="row"><span class="box on"></span><div class="g"><b>alina.frames ✔</b><small>Alina Moreno</small></div><span class="star">★</span></div>
+          <div class="row"><span class="box on"></span><div class="g"><b>brassandbone</b><small>Theo Walsh · privada</small></div><span class="star">★</span></div>
+          <div class="row wl"><span class="box"></span><div class="g"><b>citrus.archive</b><small>Mara Kim</small></div><span class="star on">★</span></div>
+          <div class="row"><span class="box"></span><div class="g"><b>dawnledger</b><small>Jon Bell</small></div><span class="star">★</span></div>
+          <footer><span>Seleccionar todos</span><span class="d">Dejar de seguir (2)</span></footer>
+        </div>
+        <p class="tag">Ejemplo con cuentas ficticias</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Si arrastrar no funciona</h2>
+    <div>
+      <details>
+        <summary>Crear el marcador a mano</summary>
+        <div class="det-body">
+          <ol>
+            <li>Copia el código del marcador con el botón de abajo.</li>
+            <li>Haz clic derecho en la barra de marcadores y elige «Añadir página» (o «Agregar marcador»).</li>
+            <li>Pon de nombre «Unfollowers» y pega el código en el campo URL.</li>
+          </ol>
+          <button id="copyBm" class="btn" type="button">Copiar código del marcador</button>
+          <textarea id="bmText" readonly hidden aria-label="Código del marcador"></textarea>
+        </div>
+      </details>
+      <details>
+        <summary>Usarlo desde la consola</summary>
+        <div class="det-body">
+          <p>En instagram.com, pulsa <kbd>F12</kbd>, abre la pestaña «Console», pega este código y pulsa Enter.</p>
+          <button id="copyCon" class="btn" type="button">Copiar código para la consola</button>
+          <textarea id="conText" readonly hidden aria-label="Código para la consola"></textarea>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="movil">
+    <h2>En el móvil</h2>
+    <p class="lede">En el móvil no se puede arrastrar el botón. Elige una de estas dos opciones. Las dos abren el mismo panel, adaptado a pantalla pequeña.</p>
+    <div>
+      <details open>
+        <summary>Botón automático en Instagram (recomendado)</summary>
+        <div class="det-body">
+          <p>Se instala una vez un gestor de scripts gratuito. Después, cada vez que abras instagram.com en ese navegador, verás un botón azul «Unfollowers» abajo a la derecha.</p>
+          <button id="copyUs" class="btn" type="button">Copiar script para el móvil</button>
+          <textarea id="usText" readonly hidden aria-label="Script para el móvil"></textarea>
+          <p><strong>iPhone o iPad (Safari)</strong></p>
+          <ol>
+            <li>Instala la app gratuita «Userscripts» desde la App Store y ábrela una vez.</li>
+            <li>Ve a Ajustes › Apps › Safari › Extensiones, activa «Userscripts» y permítela en www.instagram.com.</li>
+            <li>En Safari, toca el icono de extensiones de la barra de direcciones › Userscripts › <kbd>+</kbd> › «New JS».</li>
+            <li>Borra lo que aparezca, pega el script y guarda.</li>
+          </ol>
+          <p><strong>Android (Firefox)</strong></p>
+          <ol>
+            <li>Instala Firefox desde Google Play.</li>
+            <li>En Firefox, abre el menú ⋮ › Complementos y añade «Violentmonkey».</li>
+            <li>Abre Violentmonkey desde ese menú, toca <kbd>+</kbd> para crear un script, borra lo que aparezca, pega el script y guarda.</li>
+          </ol>
+        </div>
+      </details>
+      <details>
+        <summary>Sin instalar nada: marcador a mano</summary>
+        <div class="det-body">
+          <ol>
+            <li>Copia el código del marcador.</li>
+            <li>Guarda cualquier página como marcador (Safari: compartir › «Añadir marcador»; Chrome: ⋮ › ☆).</li>
+            <li>Edita ese marcador: llámalo «Unfollowers» y cambia su URL por el código copiado.</li>
+            <li>Abre instagram.com en el navegador. En Chrome para Android, escribe «Unfollowers» en la barra de direcciones y toca el marcador que aparece. En Safari para iPhone, abre Marcadores y tócalo.</li>
+          </ol>
+          <button id="copyBm2" class="btn" type="button">Copiar código del marcador</button>
+          <textarea id="bmText2" readonly hidden aria-label="Código del marcador"></textarea>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="warn">
+    <h2>Antes de usarlo</h2>
+    <ul>
+      <li>Todo se ejecuta en tu navegador con tu propia sesión. El código no envía datos a ningún otro sitio.</li>
+      <li>No es una herramienta oficial. Automatizar acciones va contra las normas de Instagram y puede provocar bloqueos temporales, así que úsalo con moderación.</li>
+      <li>Mientras deja de seguir, mantén la pestaña abierta. Si la cierras, se detiene.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+  const bm = document.getElementById("bm");
+  const hint = document.getElementById("hint");
+  let codigo = "";
+
+  function mostrarTexto(id, texto, boton, etiqueta) {
+    const ta = document.getElementById(id);
+    ta.value = texto;
+    ta.hidden = false;
+    ta.focus();
+    ta.select();
+    boton.textContent = etiqueta;
+  }
+
+  async function copiar(texto, boton, idTexto) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      const original = boton.textContent;
+      boton.textContent = "Copiado";
+      setTimeout(() => { boton.textContent = original; }, 2000);
+    } catch {
+      mostrarTexto(idTexto, texto, boton, "Selecciona el texto y cópialo con Ctrl + C");
+    }
+  }
+
+  fetch("panel.js")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((src) => {
+      codigo = src;
+      bm.href = "javascript:" + encodeURIComponent(src + "\nwindow.__iuAbrir();void 0");
+      bm.removeAttribute("aria-disabled");
+    })
+    .catch(() => {
+      hint.textContent = "No se pudo cargar el código. Recarga la página.";
+      hint.classList.add("alert");
+    });
+
+  bm.addEventListener("click", (e) => {
+    e.preventDefault();
+    hint.textContent = "Aquí no hace nada: arrástralo a la barra de marcadores y púlsalo cuando estés en instagram.com.";
+    hint.classList.add("alert");
+  });
+
+  document.getElementById("copyBm").addEventListener("click", (e) => {
+    if (codigo) copiar(bm.href, e.currentTarget, "bmText");
+  });
+  document.getElementById("copyCon").addEventListener("click", (e) => {
+    if (codigo) copiar(codigo + "\nwindow.__iuAbrir();", e.currentTarget, "conText");
+  });
+  document.getElementById("copyBm2").addEventListener("click", (e) => {
+    if (codigo) copiar(bm.href, e.currentTarget, "bmText2");
+  });
+
+  let userscript = "";
+  fetch("unfollowers.user.js")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((t) => { userscript = t; })
+    .catch(() => {});
+  document.getElementById("copyUs").addEventListener("click", (e) => {
+    if (userscript) copiar(userscript, e.currentTarget, "usText");
+    else e.currentTarget.textContent = "No se pudo cargar el script. Recarga la página.";
+  });
+
+  // En pantallas táctiles no se puede arrastrar: lleva a la sección de móvil
+  if (window.matchMedia("(pointer: coarse)").matches) {
+    hint.innerHTML = 'En el móvil no se puede arrastrar. <a href="#movil">Mira las opciones para móvil</a>.';
+  }
+</script>
+</body>
+</html>
